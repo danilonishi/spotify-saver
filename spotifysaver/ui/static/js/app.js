@@ -378,6 +378,8 @@ class SpotifySaverUI {
                 await this.loadStorageStatus();
                 await this.loadDownloadLimits();
                 await this.loadYouTubeConfirmationPreferences();
+                await this.loadYouTubeCookiesStatus();
+                await this.loadYouTubeCookieExtensionTokenStatus();
                 window.setInterval(() => this.refreshJellyfinLibraryScanStatus(), 30000);
                 window.setInterval(() => this.refreshStorageStatus(), 30000);
             } else {
@@ -452,6 +454,24 @@ class SpotifySaverUI {
         document.getElementById('copy-spotify-redirect-uri').addEventListener(
             'click',
             () => this.copySpotifyRedirectUri()
+        );
+        const youtubeCookiesFile = document.getElementById('youtube-cookies-file');
+        const youtubeCookiesUpload = document.getElementById('youtube-cookies-upload');
+        youtubeCookiesFile.addEventListener('change', () => {
+            youtubeCookiesUpload.disabled = !youtubeCookiesFile.files.length;
+        });
+        youtubeCookiesUpload.addEventListener('click', () => this.uploadYouTubeCookies());
+        document.getElementById('youtube-cookies-remove').addEventListener(
+            'click',
+            () => this.removeYouTubeCookies()
+        );
+        document.getElementById('youtube-cookie-extension-token-generate').addEventListener(
+            'click',
+            () => this.generateYouTubeCookieExtensionToken()
+        );
+        document.getElementById('youtube-cookie-extension-token-revoke').addEventListener(
+            'click',
+            () => this.revokeYouTubeCookieExtensionToken()
         );
         document.getElementById('spotify-connect').addEventListener('click', () => {
             this.connectSpotify();
@@ -1110,6 +1130,109 @@ class SpotifySaverUI {
         }
     }
 
+    async loadYouTubeCookiesStatus() {
+        const status = document.getElementById('youtube-cookies-status');
+        const removeButton = document.getElementById('youtube-cookies-remove');
+        try {
+            const result = await this.apiClient.getYouTubeCookiesStatus();
+            status.textContent = result.configured
+                ? 'YouTube cookies are configured on the server.'
+                : 'No YouTube cookies are configured.';
+            status.className = 'watcher-help';
+            removeButton.disabled = !result.uploaded;
+        } catch (error) {
+            status.textContent = error.message;
+            status.className = 'status-error';
+        }
+    }
+
+    async uploadYouTubeCookies() {
+        const input = document.getElementById('youtube-cookies-file');
+        const button = document.getElementById('youtube-cookies-upload');
+        const status = document.getElementById('youtube-cookies-status');
+        button.disabled = true;
+        try {
+            await this.apiClient.saveYouTubeCookies(await input.files[0].text());
+            input.value = '';
+            status.textContent = 'Cookies saved. New YouTube downloads will use them.';
+            status.className = 'watcher-help';
+            await this.loadYouTubeCookiesStatus();
+        } catch (error) {
+            status.textContent = error.message;
+            status.className = 'status-error';
+        } finally {
+            button.disabled = !input.files.length;
+        }
+    }
+
+    async removeYouTubeCookies() {
+        const status = document.getElementById('youtube-cookies-status');
+        const button = document.getElementById('youtube-cookies-remove');
+        button.disabled = true;
+        try {
+            await this.apiClient.removeYouTubeCookies();
+            await this.loadYouTubeCookiesStatus();
+        } catch (error) {
+            status.textContent = error.message;
+            status.className = 'status-error';
+            button.disabled = false;
+        }
+    }
+
+    async loadYouTubeCookieExtensionTokenStatus() {
+        const status = document.getElementById('youtube-cookie-extension-token-status');
+        const revokeButton = document.getElementById('youtube-cookie-extension-token-revoke');
+        try {
+            const result = await this.apiClient.getYouTubeCookieExtensionTokenStatus();
+            status.textContent = result.configured
+                ? 'An extension token is active.'
+                : 'No extension token is active.';
+            status.className = 'watcher-help';
+            revokeButton.disabled = !result.configured;
+        } catch (error) {
+            status.textContent = error.message;
+            status.className = 'status-error';
+        }
+    }
+
+    async generateYouTubeCookieExtensionToken() {
+        const status = document.getElementById('youtube-cookie-extension-token-status');
+        const tokenValue = document.getElementById('youtube-cookie-extension-token-value');
+        const generateButton = document.getElementById('youtube-cookie-extension-token-generate');
+        generateButton.disabled = true;
+        tokenValue.classList.add('hidden');
+        try {
+            const result = await this.apiClient.generateYouTubeCookieExtensionToken();
+            tokenValue.textContent = `Copy this token into the extension now. It will not be shown again: ${result.token}`;
+            tokenValue.className = 'watcher-help';
+            status.textContent = 'New extension token generated. Any previous token has been invalidated.';
+            status.className = 'watcher-help';
+            await this.loadYouTubeCookieExtensionTokenStatus();
+        } catch (error) {
+            status.textContent = error.message;
+            status.className = 'status-error';
+        } finally {
+            generateButton.disabled = false;
+        }
+    }
+
+    async revokeYouTubeCookieExtensionToken() {
+        const status = document.getElementById('youtube-cookie-extension-token-status');
+        const tokenValue = document.getElementById('youtube-cookie-extension-token-value');
+        const revokeButton = document.getElementById('youtube-cookie-extension-token-revoke');
+        revokeButton.disabled = true;
+        try {
+            await this.apiClient.revokeYouTubeCookieExtensionToken();
+            tokenValue.textContent = '';
+            tokenValue.classList.add('hidden');
+            await this.loadYouTubeCookieExtensionTokenStatus();
+        } catch (error) {
+            status.textContent = error.message;
+            status.className = 'status-error';
+            revokeButton.disabled = false;
+        }
+    }
+
     async loadDownloadLimits() {
         try {
             const limits = await this.apiClient.getDownloadLimits();
@@ -1444,6 +1567,7 @@ class SpotifySaverUI {
         document.getElementById('storage-settings-panel').classList.toggle('hidden', !visible);
         document.getElementById('download-limits-panel').classList.toggle('hidden', !visible);
         document.getElementById('youtube-confirmation-panel').classList.toggle('hidden', !visible);
+        document.getElementById('youtube-cookies-panel').classList.toggle('hidden', !visible);
         document.getElementById('jellyfin-settings-panel').classList.toggle('hidden', !visible);
         document.getElementById('spotify-settings-panel').classList.toggle('hidden', !visible);
         document.getElementById('password-settings-panel').classList.toggle('hidden', !visible);

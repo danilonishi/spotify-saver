@@ -6,4 +6,5 @@ services:
     volumes:
       - ./music:/music
     environment:
-      - LOG_LEVEL="DEBUG"
+      LOG_LEVEL: "DEBUG"
+      SPOTIFYSAVER_CORS_ORIGINS: ${SPOTIFYSAVER_CORS_ORIGINS:-}

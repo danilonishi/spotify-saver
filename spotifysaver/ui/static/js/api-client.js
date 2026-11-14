@@ -747,4 +747,66 @@ class ApiClient {
         }
         return response.json();
     }
+
+    async getYouTubeCookiesStatus() {
+        const response = await fetch(`${this.apiUrl}/youtube/cookies`);
+        if (!response.ok) {
+            throw new Error('Could not fetch YouTube cookies status');
+        }
+        return response.json();
+    }
+
+    async saveYouTubeCookies(contents) {
+        const response = await fetch(`${this.apiUrl}/youtube/cookies`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'text/plain' },
+            body: contents
+        });
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || 'Could not save YouTube cookies');
+        }
+        return response.json();
+    }
+
+    async removeYouTubeCookies() {
+        const response = await fetch(`${this.apiUrl}/youtube/cookies`, {
+            method: 'DELETE'
+        });
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || 'Could not remove YouTube cookies');
+        }
+        return response.json();
+    }
+
+    async getYouTubeCookieExtensionTokenStatus() {
+        const response = await fetch(`${this.apiUrl}/youtube/cookies/extension-token`);
+        if (!response.ok) {
+            throw new Error('Could not fetch extension token status');
+        }
+        return response.json();
+    }
+
+    async generateYouTubeCookieExtensionToken() {
+        const response = await fetch(`${this.apiUrl}/youtube/cookies/extension-token`, {
+            method: 'POST'
+        });
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || 'Could not generate extension token');
+        }
+        return response.json();
+    }
+
+    async revokeYouTubeCookieExtensionToken() {
+        const response = await fetch(`${this.apiUrl}/youtube/cookies/extension-token`, {
+            method: 'DELETE'
+        });
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || 'Could not revoke extension token');
+        }
+        return response.json();
+    }
 }

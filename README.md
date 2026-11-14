@@ -395,6 +395,29 @@ cookies can cause downloads to fail with HTTP 403. For Docker Compose, save the
 cookies file under the configured `CONFIG_DIR` on the host (by default,
 `./data/config/cookies.txt`) and set this in `.env`:
 
+Alternatively, open **Settings → YouTube Cookies** in the web interface and
+upload a Netscape-format `.txt` export. In your browser (Chrome, Firefox,
+Brave, Edge, etc.), sign in to YouTube and use a trusted cookie-export
+extension to export cookies for `youtube.com` in Netscape format. A web browser
+does not allow SpotifySaver to read its profile directly, so the file must be
+exported and uploaded manually. The uploaded file is saved in SpotifySaver's
+configuration directory and applies to subsequent YouTube downloads. You can
+remove it from the same Settings panel.
+
+For direct transfer from the SpotifySaver browser extension, generate an
+extension token in **Settings → YouTube Cookies** and paste it into the
+extension's Options. The token is shown only once; generating another token
+invalidates the previous one. The token is stored only as a hash on the server
+and can be revoked in Settings. If you're running the unpacked extension from
+the extension folder, you need to provide a `SPOTIFYSAVER_CORS_ORIGINS`
+variable in the .env file. The extension ID is visible in your
+browser://extensions (i.e. chrome://extensions) with developer mode enabled.
+
+```dotenv
+SPOTIFYSAVER_CORS_ORIGINS=chrome-extension://{YOUR_EXTENSION_ID}
+```
+
+
 ```dotenv
 YTDLP_COOKIES_PATH=/config/cookies.txt
 ```

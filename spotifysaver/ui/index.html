@@ -579,6 +579,29 @@
                     </form>
                 </details>
 
+                <details id="youtube-cookies-panel" class="form-section hidden panel-details" aria-labelledby="youtube-cookies-heading" open>
+                    <summary class="panel-summary"><h2 id="youtube-cookies-heading">YouTube Cookies</h2></summary>
+                    <p class="watcher-help">Some age-restricted videos require a signed-in YouTube session. Export cookies in Netscape format from Chrome, Firefox, Brave, Edge, or another browser, then upload the file here. SpotifySaver cannot read your browser profile directly. Cookies are stored on this server and used for YouTube downloads; they are sensitive session credentials.</p>
+                    <p class="watcher-help">Use a browser cookie-export extension to export cookies for youtube.com while signed in. Choose the Netscape format (usually a .txt file); do not upload a browser profile or share the exported file.</p>
+                    <h3>Browser extension access</h3>
+                    <p class="watcher-help">Generate a dedicated token for the SpotifySaver browser extension. Copy it into the extension's Options; it is shown only once. Generating a new token invalidates the previous one.</p>
+                    <p id="youtube-cookie-extension-token-status" class="watcher-help" role="status">Checking extension token...</p>
+                    <p id="youtube-cookie-extension-token-value" class="watcher-help hidden" role="status"></p>
+                    <div class="jellyfin-settings-actions">
+                        <button id="youtube-cookie-extension-token-generate" class="download-btn" type="button">Generate extension token</button>
+                        <button id="youtube-cookie-extension-token-revoke" class="clear-btn" type="button" disabled>Revoke extension token</button>
+                    </div>
+                    <div class="form-group">
+                        <label for="youtube-cookies-file">Netscape-format cookies file:</label>
+                        <input id="youtube-cookies-file" type="file" accept=".txt,text/plain">
+                    </div>
+                    <p id="youtube-cookies-status" class="watcher-help" role="status">Checking cookie configuration...</p>
+                    <div class="jellyfin-settings-actions">
+                        <button id="youtube-cookies-upload" class="download-btn" type="button" disabled>Upload cookies</button>
+                        <button id="youtube-cookies-remove" class="clear-btn" type="button" disabled>Remove uploaded cookies</button>
+                    </div>
+                </details>
+
                 <details id="youtube-confirmation-panel" class="form-section hidden panel-details" aria-labelledby="youtube-confirmation-heading">
                     <summary class="panel-summary"><h2 id="youtube-confirmation-heading">YouTube Download Confirmation</h2></summary>
                     <p class="watcher-help">Allows confirmation of YouTube content when added from Spotify and SoundCloud. Approve each item from the Download Queue.</p>

@@ -1,12 +1,17 @@
 """FastAPI Application Factory"""
 
-from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, Request
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse, JSONResponse
-from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path
 
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from .. import __version__
+from ..config import Config
+from ..spotlog import get_logger
+from .config import APIConfig
 from .routers import (
     authentication,
     backups,
@@ -17,8 +22,8 @@ from .routers import (
     spotify_settings,
     storage,
     user_preferences,
+    youtube_cookies,
 )
-from .config import APIConfig
 from .services import (
     ChannelWatcherService,
     DownloadDirectoryStore,
@@ -31,9 +36,6 @@ from .services import (
     YouTubeConfirmationStore,
 )
 from .services.security_store import SecurityStore
-from ..config import Config
-from ..spotlog import get_logger
-from .. import __version__
 
 logger = get_logger("API")
 
@@ -228,6 +230,20 @@ def create_app() -> FastAPI:
                     )
 
         security_store = getattr(request.app.state, "security_store", None)
+        if path == "/api/v1/youtube/cookies" and request.method == "PUT":
+            authorization = request.headers.get("authorization", "")
+            scheme, _, extension_token = authorization.partition(" ")
+            if scheme.casefold() == "bearer":
+                if (
+                    security_store
+                    and security_store.is_valid_youtube_cookie_extension_token(
+                        extension_token.strip()
+                    )
+                ):
+                    return await call_next(request)
+                return JSONResponse(
+                    {"detail": "Invalid extension token"}, status_code=401
+                )
         session_token = request.cookies.get(authentication.SESSION_COOKIE)
 
         # ── SSO trusted-header mode ──────────────────────────────────
@@ -274,6 +290,9 @@ def create_app() -> FastAPI:
         spotify_settings.router, prefix="/api/v1", tags=["spotify-settings"]
     )
     app.include_router(storage.router, prefix="/api/v1", tags=["storage"])
+    app.include_router(
+        youtube_cookies.router, prefix="/api/v1", tags=["youtube-cookies"]
+    )
 
     # Serve the main HTML file
     @app.get("/", tags=["UI"])

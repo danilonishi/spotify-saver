@@ -304,11 +304,26 @@ SPOTIFYSAVER_OUTPUT_DIR="Music"   # Default output directory
 
 ### CORS Configuration
 
-By default, the API allows connections from:
-- `http://localhost:*`
-- `http://127.0.0.1:*`
+Cross-origin access is disabled by default. Set `SPOTIFYSAVER_CORS_ORIGINS` to
+a comma-separated list of exact origins that should be allowed. For browser
+extensions, use the exact origin, such as `chrome-extension://<extension-id>`
+or the browser-specific equivalent for an unpacked development extension.
+Credentialed CORS does not support wildcard origins. Extension cookie uploads
+use a dedicated bearer token and do not use the SpotifySaver session cookie.
 
-To change this, edit `spotifysaver/api/config.py`.
+Example:
+
+```env
+SPOTIFYSAVER_CORS_ORIGINS=chrome-extension://abcdefghijklmnopabcdefghijklmnop
+```
+
+The extension token is generated in **Settings → YouTube Cookies**. It is
+returned once by `POST /api/v1/youtube/cookies/extension-token`, stored hashed,
+and can be revoked with `DELETE` on that endpoint. The token authorizes only
+`PUT /api/v1/youtube/cookies` using `Authorization: Bearer <token>` and a raw
+Netscape-format `text/plain` body (maximum 5 MB). Token status is available via
+`GET /api/v1/youtube/cookies/extension-token`. Token management endpoints
+require an authenticated SpotifySaver session.
 
 ## 🔄 Download States
 

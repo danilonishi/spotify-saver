@@ -16,6 +16,7 @@ SESSION_LIFETIME = timedelta(days=30)
 LOGIN_WINDOW = timedelta(minutes=15)
 LOGIN_MAX_FAILURES = 5
 SETUP_TOKEN_BYTES = 32
+YOUTUBE_COOKIE_TOKEN_BYTES = 32
 
 
 def _utc_now() -> datetime:
@@ -101,6 +102,14 @@ class SecurityStore:
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     state TEXT NOT NULL,
                     created_at TEXT NOT NULL
+                )
+                """
+            )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS youtube_cookie_extension_tokens (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    token_hash TEXT NOT NULL
                 )
                 """
             )
@@ -207,6 +216,47 @@ class SecurityStore:
             connection.execute(
                 "DELETE FROM auth_sessions WHERE token_hash = ?",
                 (self._token_hash(token),),
+            )
+
+    def create_youtube_cookie_extension_token(self) -> str:
+        token = secrets.token_urlsafe(YOUTUBE_COOKIE_TOKEN_BYTES)
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO youtube_cookie_extension_tokens (id, token_hash)
+                VALUES (1, ?)
+                ON CONFLICT(id) DO UPDATE SET token_hash = excluded.token_hash
+                """,
+                (self._token_hash(token),),
+            )
+        self.database_path.chmod(0o600)
+        return token
+
+    def has_youtube_cookie_extension_token(self) -> bool:
+        with self._connect() as connection:
+            return (
+                connection.execute(
+                    "SELECT 1 FROM youtube_cookie_extension_tokens WHERE id = 1"
+                ).fetchone()
+                is not None
+            )
+
+    def is_valid_youtube_cookie_extension_token(
+        self, token: Optional[str]
+    ) -> bool:
+        if not token:
+            return False
+        token_hash = self._token_hash(token)
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT token_hash FROM youtube_cookie_extension_tokens WHERE id = 1"
+            ).fetchone()
+        return row is not None and hmac.compare_digest(row[0], token_hash)
+
+    def revoke_youtube_cookie_extension_token(self) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                "DELETE FROM youtube_cookie_extension_tokens WHERE id = 1"
             )
 
     def login_is_blocked(self, client_key: str) -> bool:
