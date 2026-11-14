@@ -56,6 +56,7 @@ def create_app() -> FastAPI:
     async def lifespan(app: FastAPI):
         security_store = SecurityStore()
         setup_token = security_store.initialize()
+        youtube_cookies.initialize_uploaded_cookies()
         app.state.security_store = security_store
         logger.warning(
             "Auth mode: %s",

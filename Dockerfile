@@ -1,7 +1,7 @@
 FROM python:3.11-alpine
 
 # Instalar dependencias del sistema y crear usuario no privilegiado
-RUN apk add --no-cache ffmpeg curl && \
+RUN apk add --no-cache ffmpeg curl deno && \
     addgroup -g 1000 spotifysaver && \
     adduser -D -s /bin/sh -u 1000 -G spotifysaver spotifysaver
 

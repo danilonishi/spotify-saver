@@ -54,7 +54,7 @@ class StateManager {
         logs.reverse().forEach(log => {
             const entry = document.createElement('div');
             entry.className = log.className;
-            entry.textContent = log.text;
+            entry.textContent = UIManager.stripAnsiCodes(log.text);
             logContent.appendChild(entry);
         });
         logContent.scrollTop = 0;

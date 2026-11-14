@@ -28,6 +28,7 @@ from ...downloader import SoundCloudDownloader, YouTubeDownloader
 from ...services import SpotifyAPI
 from ...services.errors.errors import SpotifyAuthorizationRequired
 from ...spotlog import get_logger
+from ...spotlog.ydd_logger import strip_ansi_codes
 from ..config import APIConfig
 from ...config import Config
 from ..services.channel_watcher import ChannelWatcherStore, utc_now
@@ -858,6 +859,7 @@ async def clear_completed():
 @router.delete("/queue")
 async def clear_queue():
     """Clear queued work and the remaining tracks of active playlist downloads."""
+    global paused
     removed = 0
 
     def has_completed_tracks(task: DownloadStatus) -> bool:
@@ -865,14 +867,8 @@ async def clear_queue():
             update.get("status") == "completed" for update in task.track_updates
         )
 
-    def is_playlist_download(task_id: str, task: DownloadStatus) -> bool:
-        request = requests_by_task.get(task_id)
-        return (
-            request is not None
-            and request.media_type == "audio"
-            and task.content_type in {"playlist", "album"}
-            and task.total_tracks > 1
-        )
+    def is_playlist_download(task: DownloadStatus) -> bool:
+        return task.content_type in {"playlist", "album"}
 
     async with queue_lock:
         for task_id in list(pending):
@@ -924,7 +920,7 @@ async def clear_queue():
             task = tasks.get(task_id)
             if task is None or task.status != "processing":
                 continue
-            if not is_playlist_download(task_id, task):
+            if not is_playlist_download(task):
                 continue
 
             cancellation_event = cancellation_events.get(task_id)
@@ -956,6 +952,7 @@ async def clear_queue():
                 if task_id in order:
                     order.remove(task_id)
             removed += 1
+        paused = False
     return {"message": f"Removed {removed} queued task(s)", "removed": removed}
 
 
@@ -1358,16 +1355,19 @@ async def download_task(task_id: str, request: DownloadRequest):
         if cancellation_event.is_set():
             mark_interrupted(task)
         else:
-            logger.error(f"Download task {task_id} failed: {str(e)}", exc_info=True)
+            error_message = strip_ansi_codes(e)
+            logger.error(
+                "Download task %s failed: %s", task_id, error_message, exc_info=True
+            )
             if task.completed_tracks > 0:
                 task.status = "completed"
                 task.error_message = (
                     f"Download finished with an error after {task.completed_tracks} "
-                    f"track(s): {e}"
+                    f"track(s): {error_message}"
                 )
             else:
                 task.status = "failed"
-                task.error_message = str(e)
+                task.error_message = error_message
         task.completed_at = datetime.now().isoformat()
     finally:
         task = tasks.get(task_id)

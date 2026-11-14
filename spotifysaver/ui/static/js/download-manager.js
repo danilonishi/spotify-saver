@@ -98,7 +98,8 @@ class DownloadManager {
             return hosts.has(parsedUrl.hostname.toLowerCase()) &&
                 ['/playlist', '/watch'].includes(path) &&
                 Boolean(playlistId) &&
-                !isRadio;
+                !isRadio &&
+                !(path === '/watch' && parsedUrl.searchParams.has('v'));
         } catch (_error) {
             return false;
         }
@@ -164,15 +165,15 @@ class DownloadManager {
                 return `spotify:${spotifyMatch[1].toLowerCase()}:${spotifyMatch[2]}`;
             }
 
-            const playlistId = parsedUrl.searchParams.get('list');
-            if (playlistId) {
-                return `youtube:playlist:${playlistId}`;
-            }
-
             const videoId = parsedUrl.searchParams.get('v') ||
                 (hostname === 'youtu.be' ? parsedUrl.pathname.replace(/^\//, '') : null);
             if (videoId) {
                 return `youtube:track:${videoId}`;
+            }
+
+            const playlistId = parsedUrl.searchParams.get('list');
+            if (playlistId) {
+                return `youtube:playlist:${playlistId}`;
             }
 
             for (const parameter of Array.from(parsedUrl.searchParams.keys())) {
@@ -199,11 +200,15 @@ class DownloadManager {
                     .replace(/[-_]+/g, ' ');
                 return `SoundCloud: ${title}`;
             }
+            const videoId = parsedUrl.searchParams.get('v');
+            if (videoId) {
+                return `YouTube track ${videoId}`;
+            }
             const playlistId = parsedUrl.searchParams.get('list');
             if (playlistId) {
                 return `YouTube collection ${playlistId}`;
             }
-            return `YouTube track ${parsedUrl.searchParams.get('v') || parsedUrl.pathname.replace(/^\//, '')}`;
+            return `YouTube track ${parsedUrl.pathname.replace(/^\//, '')}`;
         } catch (_error) {
             return url;
         }

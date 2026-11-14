@@ -13,7 +13,7 @@ from ...config import Config
 from ...downloader import YouTubeDownloader
 from ...downloader.image_downloader import ImageDownloader
 from ...download_limiter import track_download_limiter
-from ...spotlog.ydd_logger import SDLogger
+from ...spotlog.ydd_logger import SDLogger, strip_ansi_codes
 from ...spotlog import get_logger
 from ..config import APIConfig
 
@@ -124,7 +124,10 @@ class VideoDownloadService:
             ) as ydl:
                 channel_info = ydl.extract_info(channel_url, download=False)
         except Exception as error:
-            logger.warning(f"Could not fetch channel info for cover: {error}")
+            logger.warning(
+                "Could not fetch channel info for cover: %s",
+                strip_ansi_codes(error),
+            )
             return
 
         thumbnails = [
@@ -224,12 +227,19 @@ class VideoDownloadService:
             "quiet": True,
             "extract_flat": "in_playlist",
             "noplaylist": not is_collection,
+            "logger": SDLogger(self.ydl_error_callback),
             "cookiefile": (
                 str(Config.YTDLP_COOKIES_PATH) if Config.YTDLP_COOKIES_PATH else None
             ),
         }
-        with yt_dlp.YoutubeDL(opts) as ydl:
-            info = ydl.extract_info(url, download=False)
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                info = ydl.extract_info(url, download=False)
+        except Exception as error:
+            message = strip_ansi_codes(error)
+            if message != str(error):
+                raise yt_dlp.utils.DownloadError(message) from None
+            raise
 
         if info.get("_type") == "playlist" or info.get("entries") is not None:
             entries = [e for e in (info.get("entries") or []) if e]
@@ -298,6 +308,7 @@ class VideoDownloadService:
                 metadata_opts = {
                     "quiet": True,
                     "skip_download": True,
+                    "logger": SDLogger(self.ydl_error_callback),
                     "cookiefile": (
                         str(Config.YTDLP_COOKIES_PATH)
                         if Config.YTDLP_COOKIES_PATH
@@ -370,7 +381,7 @@ class VideoDownloadService:
                         logger.warning(
                             "Could not fetch YouTube description for %s: %s",
                             entry_url,
-                            error,
+                            strip_ansi_codes(error),
                         )
                 video_path = self._find_downloaded_video(channel_dir, f"{prefix}{_sanitize(title)}")
                 if video_path is not None:
@@ -382,8 +393,8 @@ class VideoDownloadService:
             except Exception as error:
                 if self.cancellation_event and self.cancellation_event.is_set():
                     break
-                logger.error(f"Error downloading video {title}: {error}")
-                reason = re.sub(r"\x1b\[[0-9;]*m", "", str(error)).strip()
+                reason = strip_ansi_codes(error).strip()
+                logger.error(f"Error downloading video {title}: {reason}")
                 failed_names.append(f"{title} ({reason[:200]})")
                 if track_result_callback:
                     track_result_callback(index, title, "error")

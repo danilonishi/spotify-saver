@@ -55,6 +55,7 @@ def test_youtube_audio_options_do_not_enable_unplayable_formats(tmp_path):
 
     assert "allow_unplayable_formats" not in options
     assert "extractor_args" not in options
+    assert options["skip_unavailable_fragments"] is False
 
 
 @pytest.mark.parametrize("output_format", list(AudioFormat))
@@ -320,6 +321,57 @@ def test_direct_youtube_track_uses_artist_or_channel_folder(
         processor.get("key") == "FFmpegMetadata"
         for processor in FakeYoutubeDL.options["postprocessors"]
     )
+
+
+def test_direct_youtube_track_prefers_track_metadata_for_filename(
+    tmp_path, monkeypatch
+):
+    downloader = YouTubeDownloaderForCLI(base_dir=str(tmp_path))
+    metadata = {
+        "title": "Django",
+        "fulltitle": "Django",
+        "track": "Midnight",
+        "channel": "Swingrowers",
+        "ext": "webm",
+    }
+
+    class FakeYoutubeDL:
+        def __init__(self, options):
+            self.params = options
+            self.params["outtmpl"] = {"default": self.params["outtmpl"]}
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def extract_info(self, _url, download):
+            assert download is False
+            return metadata
+
+        def prepare_filename(self, info):
+            return self.params["outtmpl"]["default"] % info
+
+        def download(self, _urls):
+            output_path = Path(self.prepare_filename(metadata)).with_suffix(".m4a")
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            output_path.touch()
+
+    monkeypatch.setattr(
+        "spotifysaver.downloader.youtube_downloader_for_cli.yt_dlp.YoutubeDL",
+        FakeYoutubeDL,
+    )
+    monkeypatch.setattr(downloader, "_save_youtube_cover", lambda *_args: None)
+
+    result = downloader.download_youtube_track_cli(
+        "https://music.youtube.com/watch?v=qJ4L2fTkJsg",
+        title_resolver=lambda _info: "Django",
+    )
+
+    assert result["completed_tracks"] == 1
+    assert Path(result["output_directory"]).name == "Swingrowers"
+    assert (Path(result["output_directory"]) / "Midnight.m4a").is_file()
 
 
 def test_direct_youtube_opus_download_writes_title_and_artist_tags(

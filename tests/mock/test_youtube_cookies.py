@@ -54,6 +54,26 @@ def test_upload_youtube_cookies_saves_private_netscape_file(monkeypatch, tmp_pat
     assert Config.YTDLP_COOKIES_PATH == str(cookie_path)
 
 
+def test_initialize_uploaded_cookies_restores_persisted_file(
+    monkeypatch, tmp_path
+):
+    database_path = tmp_path / "settings" / "security.sqlite3"
+    monkeypatch.setattr(APIConfig, "get_security_db_path", lambda: str(database_path))
+    cookie_path = database_path.parent / "cookies.txt"
+    cookie_path.parent.mkdir(parents=True)
+    cookie_path.write_text("# Netscape HTTP Cookie File\n", encoding="utf-8")
+    monkeypatch.setattr(youtube_cookies, "ENV_COOKIES_PATH", None)
+    monkeypatch.setattr(Config, "YTDLP_COOKIES_PATH", None)
+
+    youtube_cookies.initialize_uploaded_cookies()
+
+    assert Config.YTDLP_COOKIES_PATH == str(cookie_path)
+    assert youtube_cookies._cookie_status() == {
+        "configured": True,
+        "uploaded": True,
+    }
+
+
 @pytest.mark.parametrize("body", [b"", b"not a cookie file", b"\xff"])
 def test_upload_youtube_cookies_rejects_invalid_file(body, tmp_path, monkeypatch):
     monkeypatch.setattr(

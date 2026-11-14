@@ -66,6 +66,7 @@ class YouTubeDownloader:
         hostname = (parsed_url.hostname or "").lower()
         path = parsed_url.path.rstrip("/")
         playlist_ids = parse_qs(parsed_url.query).get("list", [])
+        video_ids = parse_qs(parsed_url.query).get("v", [])
         is_radio = (
             path == "/watch"
             and bool(playlist_ids)
@@ -82,6 +83,7 @@ class YouTubeDownloader:
             and path in {"/playlist", "/watch"}
             and bool(playlist_ids)
             and not is_radio
+            and not (path == "/watch" and video_ids)
         )
 
     @staticmethod

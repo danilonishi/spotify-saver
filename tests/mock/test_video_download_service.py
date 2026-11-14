@@ -51,6 +51,42 @@ def test_video_download_uses_cookies_only_when_configured(monkeypatch):
     assert service._ydl_opts("video.%(ext)s")["cookiefile"] == str(cookie_path)
 
 
+def test_video_url_with_playlist_context_resolves_as_one_video(monkeypatch):
+    url = "https://www.youtube.com/watch?v=video-id&list=playlist-id&index=1"
+    observed_options = {}
+    video_info = {
+        "id": "video-id",
+        "title": "Sample Video",
+        "webpage_url": "https://www.youtube.com/watch?v=video-id",
+    }
+
+    class FakeYoutubeDL:
+        def __init__(self, options):
+            observed_options.update(options)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def extract_info(self, requested_url, download):
+            assert requested_url == url
+            assert download is False
+            return video_info
+
+    monkeypatch.setattr(
+        "spotifysaver.api.services.video_download_service.yt_dlp.YoutubeDL",
+        FakeYoutubeDL,
+    )
+
+    collection, entries = VideoDownloadService()._resolve_entries(url)
+
+    assert collection == ""
+    assert entries == [video_info]
+    assert observed_options["noplaylist"] is True
+
+
 def test_remove_partial_downloads_only_removes_matching_video_parts(tmp_path):
     channel_dir = tmp_path / "channel"
     channel_dir.mkdir()

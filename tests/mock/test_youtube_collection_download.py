@@ -76,11 +76,68 @@ def test_yt_dlp_rate_limit_error_is_reported_without_flagging_other_errors():
     assert task.warning_message is None
 
 
+@pytest.mark.parametrize("level", ["warning", "error"])
+def test_yt_dlp_logger_strips_ansi_sequences(level, caplog):
+    callback_messages = []
+    message = "\x1b[0;31mERROR:\x1b[0m [youtube] Requested format is not available"
+    ydl_logger = SDLogger(callback_messages.append)
+
+    with caplog.at_level(logging.WARNING, logger="SpotifyDownloader"):
+        getattr(ydl_logger, level)(message)
+
+    assert "\x1b" not in caplog.text
+    assert "ERROR: [youtube] Requested format is not available" in caplog.text
+    if level == "error":
+        assert callback_messages == [
+            "ERROR: [youtube] Requested format is not available"
+        ]
+    else:
+        assert callback_messages == []
+
+
+def test_download_task_strips_ansi_from_activity_error(monkeypatch):
+    task_id = "ansi-download-error-test"
+    request = DownloadRequest(spotify_url=TRACK_URL, output_dir="Music")
+
+    class FailingDownloadService:
+        def __init__(self, **_kwargs):
+            self.progress_fraction_callback = None
+
+        async def download_from_url(self, *_args, **_kwargs):
+            raise RuntimeError(
+                "\x1b[0;31mERROR:\x1b[0m [youtube] Video is not available"
+            )
+
+    monkeypatch.setattr(download_router, "DownloadService", FailingDownloadService)
+    tasks[task_id] = DownloadStatus(
+        task_id=task_id,
+        status="queued",
+        progress=0,
+        spotify_url=TRACK_URL,
+    )
+    requests_by_task[task_id] = request
+    cancellation_events[task_id] = Event()
+
+    try:
+        asyncio.run(download_router.download_task(task_id, request))
+
+        assert tasks[task_id].error_message == (
+            "ERROR: [youtube] Video is not available"
+        )
+    finally:
+        _forget_task(task_id)
+
+
 def test_youtube_collection_url_detection():
     assert YouTubeDownloader.is_youtube_collection_url(ALBUM_URL)
-    assert YouTubeDownloader.is_youtube_collection_url(
-        "https://www.youtube.com/watch?v=video-id&list=playlist-id"
+    video_with_playlist_context = (
+        "https://www.youtube.com/watch?v=video-id&list=playlist-id&index=1"
     )
+    assert not YouTubeDownloader.is_youtube_collection_url(
+        video_with_playlist_context
+    )
+    assert YouTubeDownloader.is_youtube_track_url(video_with_playlist_context)
+    assert download_router._content_type_for_url(video_with_playlist_context) == "track"
     radio_url = (
         "https://www.youtube.com/watch?v=vHPXSAw47hA&list=RDvHPXSAw47hA"
         "&start_radio=1&pp=oAcB"
@@ -856,6 +913,7 @@ def test_clear_queue_discards_active_download_interrupted_by_pause(monkeypatch):
         result = asyncio.run(clear_queue())
 
         assert result["removed"] == 1
+        assert download_router.paused is False
         assert task_id not in order
         assert task_id not in pending
         assert task_id in discard_after_stop
@@ -880,6 +938,68 @@ def test_clear_queue_discards_active_download_interrupted_by_pause(monkeypatch):
             order.remove(task_id)
         if task_id in pending:
             pending.remove(task_id)
+
+
+def test_new_download_starts_after_paused_queue_is_cleared(monkeypatch):
+    old_task_id = "stopped-playlist-before-clear"
+    new_task_id = "new-download-after-clear"
+    old_request = DownloadRequest(spotify_url=ALBUM_URL, media_type="video")
+    new_request = DownloadRequest(spotify_url=TRACK_URL, media_type="video")
+    cancellation_event = Event()
+    previous_paused = download_router.paused
+    tasks[old_task_id] = DownloadStatus(
+        task_id=old_task_id,
+        status="processing",
+        progress=0,
+        content_type="playlist",
+        total_tracks=3,
+    )
+    requests_by_task[old_task_id] = old_request
+    cancellation_events[old_task_id] = cancellation_event
+    active.add(old_task_id)
+    order.append(old_task_id)
+    started = []
+
+    async def finish_new_download(task_id, _request):
+        started.append(task_id)
+        active.discard(task_id)
+
+    monkeypatch.setattr(download_router, "_run_task", finish_new_download)
+
+    async def stop_clear_and_enqueue():
+        await pause_queue()
+        await clear_queue()
+        assert download_router.paused is False
+
+        tasks[new_task_id] = DownloadStatus(
+            task_id=new_task_id,
+            status="queued",
+            progress=0,
+            content_type="track",
+        )
+        requests_by_task[new_task_id] = new_request
+        pending.append(new_task_id)
+        order.append(new_task_id)
+        await download_router._try_start_next()
+        await asyncio.sleep(0)
+
+    try:
+        asyncio.run(stop_clear_and_enqueue())
+        assert cancellation_event.is_set()
+        assert started == [new_task_id]
+    finally:
+        download_router.paused = previous_paused
+        for task_id in (old_task_id, new_task_id):
+            tasks.pop(task_id, None)
+            requests_by_task.pop(task_id, None)
+            cancellation_events.pop(task_id, None)
+            active.discard(task_id)
+            paused_task_ids.discard(task_id)
+            discard_after_stop.discard(task_id)
+            if task_id in pending:
+                pending.remove(task_id)
+            if task_id in order:
+                order.remove(task_id)
 
 
 def test_clear_queue_preserves_completed_tracks_from_paused_playlist():
@@ -1048,6 +1168,41 @@ def test_clear_queue_stops_active_playlist_without_pausing_queue():
         active.discard(task_id)
         paused_task_ids.discard(task_id)
         preserve_after_stop.discard(task_id)
+        if task_id in order:
+            order.remove(task_id)
+        if task_id in pending:
+            pending.remove(task_id)
+
+
+def test_clear_queue_stops_active_video_playlist():
+    task_id = "clear-active-video-playlist"
+    request = DownloadRequest(spotify_url=ALBUM_URL, media_type="video")
+    cancellation_event = Event()
+    tasks[task_id] = DownloadStatus(
+        task_id=task_id,
+        status="processing",
+        progress=25,
+        total_tracks=0,
+        content_type="playlist",
+    )
+    requests_by_task[task_id] = request
+    cancellation_events[task_id] = cancellation_event
+    active.add(task_id)
+    order.append(task_id)
+
+    try:
+        result = asyncio.run(clear_queue())
+
+        assert result["removed"] == 1
+        assert cancellation_event.is_set()
+        assert tasks[task_id].status == "cancelling"
+        assert task_id in discard_after_stop
+    finally:
+        tasks.pop(task_id, None)
+        requests_by_task.pop(task_id, None)
+        cancellation_events.pop(task_id, None)
+        active.discard(task_id)
+        discard_after_stop.discard(task_id)
         if task_id in order:
             order.remove(task_id)
         if task_id in pending:

@@ -1,4 +1,11 @@
 class UIManager {
+    static stripAnsiCodes(message) {
+        return String(message).replace(
+            /\x1B(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1B\\))/g,
+            ''
+        );
+    }
+
     constructor(saveStateCallback = null) {
         this.recentLogs = new Set();
         this.logCooldownTime = 2000; // 2 seconds
@@ -646,8 +653,9 @@ class UIManager {
     }
 
     addLogEntry(message, type = 'info') {
+        const cleanMessage = UIManager.stripAnsiCodes(message);
         // Prevent duplicate logs by using a unique identifier
-        const logId = `${type}:${message}`;
+        const logId = `${type}:${cleanMessage}`;
         
         // Check whether this message was logged recently
         if (this.recentLogs.has(logId)) {
@@ -664,7 +672,7 @@ class UIManager {
         const timestamp = new Date().toLocaleTimeString();
         const entry = document.createElement('div');
         entry.className = `log-entry ${type}`;
-        entry.textContent = `[${timestamp}] ${message}`;
+        entry.textContent = `[${timestamp}] ${cleanMessage}`;
         
         // Insert at the top to show the most recent entries first
         logContent.insertBefore(entry, logContent.firstChild);

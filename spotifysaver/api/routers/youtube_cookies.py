@@ -26,6 +26,12 @@ def _cookie_status() -> dict[str, bool]:
     }
 
 
+def initialize_uploaded_cookies() -> None:
+    """Restore the persisted uploaded cookie path after a server restart."""
+    path = _managed_cookie_path()
+    Config.YTDLP_COOKIES_PATH = str(path) if path.is_file() else ENV_COOKIES_PATH
+
+
 @router.get("/youtube/cookies")
 async def get_youtube_cookies_status():
     """Report whether a usable cookies file is configured without exposing its path."""

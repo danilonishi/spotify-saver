@@ -460,18 +460,20 @@ class YouTubeDownloaderForCLI(YouTubeDownloader):
 
             track_title = str(info.get("track") or "").strip()
             title = str(
-                info.get("fulltitle")
+                track_title
+                or info.get("fulltitle")
                 or info.get("title")
-                or track_title
                 or info.get("id")
                 or "YouTube track"
             ).strip()
-            if track_title and track_title.casefold() not in title.casefold():
-                title = f"{track_title} - {title}"
             alternate_title = str(info.get("alt_title") or "").strip()
-            if alternate_title and alternate_title.casefold() not in title.casefold():
+            if (
+                not track_title
+                and alternate_title
+                and alternate_title.casefold() not in title.casefold()
+            ):
                 title = f"{title} - {alternate_title}"
-            if title_resolver:
+            if title_resolver and not track_title:
                 try:
                     canonical_title = title_resolver(info)
                 except Exception as error:

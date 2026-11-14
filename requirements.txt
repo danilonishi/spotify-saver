@@ -62,5 +62,5 @@ uvicorn==0.34.3
 watchfiles==1.1.0
 websockets==15.0.1
 yarg==0.1.10
-yt-dlp==2026.8.19
+yt-dlp[default]==2026.10.21
 ytmusicapi==1.10.3

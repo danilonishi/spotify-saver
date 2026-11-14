@@ -404,6 +404,12 @@ exported and uploaded manually. The uploaded file is saved in SpotifySaver's
 configuration directory and applies to subsequent YouTube downloads. You can
 remove it from the same Settings panel.
 
+```dotenv
+YTDLP_COOKIES_PATH=/config/cookies.txt
+```
+
+### Cookies through Spotify-Saver Browser Extension
+
 For direct transfer from the SpotifySaver browser extension, generate an
 extension token in **Settings → YouTube Cookies** and paste it into the
 extension's Options. The token is shown only once; generating another token
@@ -415,11 +421,6 @@ browser://extensions (i.e. chrome://extensions) with developer mode enabled.
 
 ```dotenv
 SPOTIFYSAVER_CORS_ORIGINS=chrome-extension://{YOUR_EXTENSION_ID}
-```
-
-
-```dotenv
-YTDLP_COOKIES_PATH=/config/cookies.txt
 ```
 
 To disable cookies, remove or empty `YTDLP_COOKIES_PATH` in `.env`, then
@@ -436,6 +437,16 @@ file is not present in your configured `CONFIG_DIR`, leave the setting disabled.
 # 📚 Documentation
 
 The **documentation for using the API**, on the other hand, can be found in this same repository here: [API Documentation](API_IMPLEMENTATION_SUMMARY.md)
+
+## YouTube video extraction
+
+yt-dlp needs its EJS challenge scripts and a JavaScript runtime to retrieve
+YouTube formats reliably. The Poetry and pip dependencies install yt-dlp's
+`default` extra, and the Docker image includes Deno. For a local VS Code run,
+install Deno 2.3 or newer and make sure `deno` is available on `PATH` before
+starting SpotifySaver. Without these components, yt-dlp may report that a video
+is unavailable or that no requested formats are available, even when it plays
+in a browser.
 
 ## 💻 Using the CLI
 
