@@ -113,6 +113,14 @@ class SecurityStore:
                 )
                 """
             )
+            connection.execute(
+                """
+                CREATE TABLE IF NOT EXISTS proxy_auth_settings (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    trust_proxy_header INTEGER NOT NULL
+                )
+                """
+            )
         self.database_path.chmod(0o600)
 
         if self.is_configured():
@@ -120,6 +128,26 @@ class SecurityStore:
             return None
         self.setup_token = secrets.token_urlsafe(SETUP_TOKEN_BYTES)
         return self.setup_token
+
+    def trusts_proxy_header(self) -> bool:
+        """Whether the user-set option to trust the reverse proxy's user header is on."""
+        with self._connect() as connection:
+            row = connection.execute(
+                "SELECT trust_proxy_header FROM proxy_auth_settings WHERE id = 1"
+            ).fetchone()
+        return bool(row and row[0])
+
+    def set_trusts_proxy_header(self, enabled: bool) -> None:
+        with self._connect() as connection:
+            connection.execute(
+                """
+                INSERT INTO proxy_auth_settings (id, trust_proxy_header)
+                VALUES (1, ?)
+                ON CONFLICT(id) DO UPDATE SET
+                    trust_proxy_header = excluded.trust_proxy_header
+                """,
+                (int(enabled),),
+            )
 
     def is_configured(self) -> bool:
         with self._connect() as connection:

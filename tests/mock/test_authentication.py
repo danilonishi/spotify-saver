@@ -12,10 +12,12 @@ from starlette.requests import Request
 from spotifysaver.api.routers.authentication import (
     InitialSetup,
     LoginCredentials,
+    ProxyTrustUpdate,
     complete_initial_setup,
     get_authentication_status,
     login,
     logout,
+    update_proxy_trust,
 )
 from spotifysaver.api.routers.spotify_settings import (
     SpotifySettingsUpdate,
@@ -110,7 +112,13 @@ def test_authentication_endpoints_issue_and_revoke_sessions(tmp_path):
             _request(app, headers=[(b"cookie", f"spotifysaver_session={token}".encode())])
         )
     )
-    assert status == {"configured": True, "authenticated": True, "auth_mode": "local"}
+    assert status == {
+        "configured": True,
+        "authenticated": True,
+        "auth_mode": "local",
+        "trusts_proxy_header": False,
+        "sso_locked": False,
+    }
 
     logout_response = Response()
     asyncio.run(
@@ -445,3 +453,64 @@ def test_auth_status_reports_correct_auth_mode(tmp_path, monkeypatch):
     status_sso = asyncio.run(get_authentication_status(_request(app)))
     assert status_sso["auth_mode"] == "sso"
 
+
+
+def test_proxy_trust_requires_proxy_header_to_enable(tmp_path, monkeypatch):
+    from fastapi import HTTPException
+
+    from spotifysaver.config import Config
+
+    monkeypatch.setattr(Config, "SSO_ENABLED", False)
+    monkeypatch.setattr(Config, "SSO_REMOTE_USER_HEADER", "Remote-User")
+    store = SecurityStore(str(tmp_path / "security.sqlite3"))
+    store.initialize()
+    app = SimpleNamespace(state=SimpleNamespace(security_store=store))
+
+    with pytest.raises(HTTPException) as error:
+        asyncio.run(
+            update_proxy_trust(ProxyTrustUpdate(enabled=True), _request(app, method="PUT"))
+        )
+    assert error.value.status_code == 400
+    assert not store.trusts_proxy_header()
+
+    asyncio.run(
+        update_proxy_trust(
+            ProxyTrustUpdate(enabled=True),
+            _request(app, method="PUT", headers=[(b"remote-user", b"alice")]),
+        )
+    )
+    assert store.trusts_proxy_header()
+
+
+def test_stored_proxy_trust_authenticates_header_requests(tmp_path, monkeypatch):
+    from spotifysaver.api.app import create_app
+    from spotifysaver.config import Config
+
+    monkeypatch.setattr(Config, "SSO_ENABLED", False)
+    monkeypatch.setattr(Config, "SSO_REMOTE_USER_HEADER", "Remote-User")
+
+    app = create_app()
+    store = SecurityStore(str(tmp_path / "security.sqlite3"))
+    store.initialize()
+    app.state.security_store = store
+    dispatch = next(
+        item.kwargs["dispatch"]
+        for item in app.user_middleware
+        if "dispatch" in item.kwargs and item.kwargs["dispatch"].__name__ == "require_authentication"
+    )
+
+    async def continue_request(_request):
+        return Response("ok")
+
+    header = [(b"remote-user", b"alice")]
+    # Trust is off: the header is ignored and local sign-in is still required.
+    assert asyncio.run(dispatch(_request(app, "/api/v1/queue", headers=header), continue_request)).status_code == 401
+
+    store.set_trusts_proxy_header(True)
+    assert asyncio.run(dispatch(_request(app, "/api/v1/queue", headers=header), continue_request)).status_code == 200
+    assert asyncio.run(dispatch(_request(app, "/api/v1/queue"), continue_request)).status_code == 401
+
+    status = asyncio.run(get_authentication_status(_request(app, headers=header)))
+    assert status["authenticated"] is True
+    assert status["auth_mode"] == "sso"
+    assert status["sso_locked"] is False

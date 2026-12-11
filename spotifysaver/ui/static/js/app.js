@@ -334,12 +334,10 @@ class SpotifySaverUI {
 
             const authentication = await this.apiClient.getAuthenticationStatus();
             this.authMode = authentication.auth_mode || 'local';
+            this.ssoLocked = Boolean(authentication.sso_locked);
+            this.renderProxyTrustSetting(authentication);
 
             if (this.authMode === 'sso') {
-                const pwPanel = document.getElementById('password-settings-panel');
-                if (pwPanel) {
-                    pwPanel.classList.add('hidden');
-                }
                 if (!authentication.authenticated) {
                     this.showAuthenticationError('Authentication required. Please sign in via your single sign-on portal and refresh.');
                     return;
@@ -355,12 +353,7 @@ class SpotifySaverUI {
                 }
             }
             this.showAuthenticatedDashboard();
-            if (this.authMode === 'sso') {
-                const pwPanel = document.getElementById('password-settings-panel');
-                if (pwPanel) {
-                    pwPanel.classList.add('hidden');
-                }
-            }
+            
             
             // Check API status with retry mechanism
             const apiAvailable = await this.apiClient.checkApiStatusWithRetry();
@@ -446,6 +439,9 @@ class SpotifySaverUI {
         document.getElementById('change-password-form').addEventListener('submit', (event) => {
             event.preventDefault();
             this.changePassword();
+        });
+        document.getElementById('proxy-trust-toggle').addEventListener('change', (event) => {
+            this.updateProxyTrust(event.target.checked);
         });
         document.getElementById('spotify-settings-form').addEventListener('submit', (event) => {
             event.preventDefault();
@@ -987,6 +983,36 @@ class SpotifySaverUI {
             status.className = 'status-error';
         } finally {
             submit.disabled = false;
+        }
+    }
+
+    renderProxyTrustSetting(authentication) {
+        const toggle = document.getElementById('proxy-trust-toggle');
+        toggle.checked = Boolean(authentication.trusts_proxy_header);
+        toggle.disabled = this.ssoLocked;
+        if (this.ssoLocked) {
+            document.getElementById('proxy-trust-status').textContent =
+                'SSO is enabled by the SSO_ENABLED setting on the server and cannot be changed here.';
+        }
+    }
+
+    async updateProxyTrust(enabled) {
+        const toggle = document.getElementById('proxy-trust-toggle');
+        const status = document.getElementById('proxy-trust-status');
+        toggle.disabled = true;
+        status.textContent = 'Saving sign-in option...';
+        status.className = 'watcher-help';
+        try {
+            await this.apiClient.setProxyTrust(enabled);
+            status.textContent = enabled
+                ? 'Sign-in is now handled by your SSO proxy. The local password prompt is skipped.'
+                : 'The local password sign-in is required again.';
+        } catch (error) {
+            toggle.checked = !enabled;
+            status.textContent = error.message;
+            status.className = 'status-error';
+        } finally {
+            toggle.disabled = this.ssoLocked;
         }
     }
 
@@ -1570,7 +1596,7 @@ class SpotifySaverUI {
         document.getElementById('youtube-cookies-panel').classList.toggle('hidden', !visible);
         document.getElementById('jellyfin-settings-panel').classList.toggle('hidden', !visible);
         document.getElementById('spotify-settings-panel').classList.toggle('hidden', !visible);
-        document.getElementById('password-settings-panel').classList.toggle('hidden', !visible);
+        document.getElementById('password-settings-panel').classList.toggle('hidden', !visible || this.ssoLocked);
         document.getElementById('configuration-backup-panel').classList.toggle('hidden', !visible);
         document.getElementById('panel-visibility-settings').classList.toggle('hidden', !visible);
         document.getElementById('notification-preferences-panel').classList.toggle('hidden', !visible);

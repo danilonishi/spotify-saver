@@ -523,6 +523,22 @@ class ApiClient {
         });
     }
 
+    async setProxyTrust(enabled) {
+        const response = await fetch(`${this.apiUrl}/auth/proxy-trust`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json'
+            },
+            body: JSON.stringify({ enabled })
+        });
+        if (!response.ok) {
+            const errorData = await response.json().catch(() => ({}));
+            throw new Error(errorData.detail || 'Could not update the sign-in option');
+        }
+        return response.json();
+    }
+
     async logout() {
         return this.sendAuthenticationRequest('/auth/logout', {});
     }

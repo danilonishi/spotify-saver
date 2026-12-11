@@ -226,6 +226,8 @@ If you want to run SpotifySaver behind a reverse proxy (such as Caddy, Nginx, or
 
 4. When `SSO_ENABLED=true`, SpotifySaver trusts the `Remote-User` header passed by your proxy and automatically signs the user in without displaying the local password prompt. Password management is handled by your SSO / identity provider (e.g., Authelia / lldap).
 
+   You can also turn this on without editing `.env`: sign in through your SSO portal, open **Settings → Access Password**, and tick **Skip the local sign-in and trust my SSO proxy**. The option is refused unless the request carries the `Remote-User` header, so it cannot lock you out. Untick it to get the local password prompt back. `SSO_ENABLED=true` always takes precedence and disables this checkbox.
+
 Enabling SSO does not display the typical username-password fields but the  SSO login instead.
 
 ## First-time sign-in

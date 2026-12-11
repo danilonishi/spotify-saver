@@ -26,6 +26,10 @@ class PasswordChange(BaseModel):
     new_password: str = Field(min_length=12, max_length=256)
 
 
+class ProxyTrustUpdate(BaseModel):
+    enabled: bool
+
+
 def _store(request: Request) -> SecurityStore:
     store: SecurityStore | None = getattr(request.app.state, "security_store", None)
     if store is None:
@@ -35,6 +39,10 @@ def _store(request: Request) -> SecurityStore:
 
 def _client_key(request: Request) -> str:
     return request.client.host if request.client else "unknown"
+
+
+def _has_proxy_user(request: Request) -> bool:
+    return bool(request.headers.get(Config.SSO_REMOTE_USER_HEADER, "").strip())
 
 
 def _set_session_cookie(response: Response, request: Request, token: str) -> None:
@@ -54,13 +62,42 @@ def _set_session_cookie(response: Response, request: Request, token: str) -> Non
 async def get_authentication_status(request: Request):
     """Report whether first-run setup is complete and this browser is signed in."""
     store = _store(request)
+    trusts_proxy = Config.SSO_ENABLED or store.trusts_proxy_header()
+    # The middleware issues a session for trusted-header requests on protected
+    # routes; this public route only needs to report that the user is signed in.
+    authenticated = store.is_valid_session(
+        request.cookies.get(SESSION_COOKIE)
+    ) or (trusts_proxy and _has_proxy_user(request))
     return {
         "configured": store.is_configured(),
-        "authenticated": store.is_valid_session(
-            request.cookies.get(SESSION_COOKIE)
-        ),
-        "auth_mode": "sso" if Config.SSO_ENABLED else "local",
+        "authenticated": authenticated,
+        "auth_mode": "sso" if trusts_proxy else "local",
+        "trusts_proxy_header": trusts_proxy,
+        "sso_locked": Config.SSO_ENABLED,
     }
+
+
+@router.put("/auth/proxy-trust")
+async def update_proxy_trust(
+    settings: ProxyTrustUpdate, request: Request
+):
+    """Turn trust in the reverse proxy's user header on or off."""
+    store = _store(request)
+    if Config.SSO_ENABLED:
+        raise HTTPException(
+            status_code=409,
+            detail="SSO is enabled by SSO_ENABLED and cannot be changed here",
+        )
+    if settings.enabled and not _has_proxy_user(request):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "Enable this while signed in through your SSO portal; "
+                f"the {Config.SSO_REMOTE_USER_HEADER} header must be present"
+            ),
+        )
+    store.set_trusts_proxy_header(settings.enabled)
+    return {"trusts_proxy_header": settings.enabled}
 
 
 @router.post("/auth/setup")

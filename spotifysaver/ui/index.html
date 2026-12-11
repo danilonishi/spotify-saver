@@ -767,6 +767,10 @@
 
                 <details id="password-settings-panel" class="form-section hidden panel-details" aria-labelledby="password-settings-heading">
                     <summary class="panel-summary"><h2 id="password-settings-heading">Access Password</h2></summary>
+                    <div class="panel-visibility-option">
+                        <label><input id="proxy-trust-toggle" type="checkbox"><span>Skip the local sign-in and trust my SSO proxy (Authelia, Caddy forward-auth)</span></label>
+                    </div>
+                    <p id="proxy-trust-status" class="watcher-help" role="status">When on, requests must carry the proxy's Remote-User header; the local password is not asked for. Requests without that header are rejected.</p>
                     <form id="change-password-form">
                         <div class="form-group">
                             <label for="current-password">Current password:</label>
@@ -827,11 +831,11 @@
         </div>
     </footer>
     <!-- Load JavaScript modules in dependency order -->
-    <script src="/static/js/api-client.js?v=2026-10-17-2"></script>
+    <script src="/static/js/api-client.js?v=2026-12-11-1"></script>
     <script src="/static/js/state-manager.js?v=2026-11-14-1"></script>
     <script src="/static/js/ui-manager.js?v=2026-11-14-1"></script>
     <script src="/static/js/download-manager.js?v=2026-10-17-3"></script>
     <script src="/static/js/channel-watcher-manager.js?v=2026-10-17-2"></script>
-    <script src="/static/js/app.js?v=2026-10-17-7"></script>
+    <script src="/static/js/app.js?v=2026-12-11-1"></script>
 </body>
 </html>

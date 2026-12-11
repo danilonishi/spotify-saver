@@ -248,7 +248,10 @@ def create_app() -> FastAPI:
         session_token = request.cookies.get(authentication.SESSION_COOKIE)
 
         # ── SSO trusted-header mode ──────────────────────────────────
-        if Config.SSO_ENABLED:
+        trusts_proxy_header = Config.SSO_ENABLED or bool(
+            security_store and security_store.trusts_proxy_header()
+        )
+        if trusts_proxy_header:
             remote_user = request.headers.get(
                 Config.SSO_REMOTE_USER_HEADER, ""
             ).strip()
@@ -258,6 +261,10 @@ def create_app() -> FastAPI:
                     response = await call_next(request)
                     authentication._set_session_cookie(response, request, token)
                     return response
+                return await call_next(request)
+            # Keep existing sessions working so the setting can still be changed
+            # from a browser that no longer receives the proxy header.
+            if security_store and security_store.is_valid_session(session_token):
                 return await call_next(request)
             return JSONResponse({"detail": "Authentication required"}, status_code=401)
 
