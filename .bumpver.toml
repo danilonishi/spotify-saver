@@ -1,8 +1,9 @@
 [bumpver]
-current_version = "0.7.5.post4"
+current_version = "0.7.5.post6"
 version_pattern = "MAJOR.MINOR.PATCH.PYTAGNUM"
 commit = true
 tag = true
+tag_name = "v{new_version}"
 push = false
 commit_message = "bump version {old_version} -> {new_version}"
 tag_message = "{new_version}"
