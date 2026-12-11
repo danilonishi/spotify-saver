@@ -7,6 +7,23 @@ class ApiClient {
         this.maxRetries = 3;
     }
 
+    // FastAPI returns validation errors as a list of {loc, msg} objects.
+    formatErrorDetail(detail, fallback) {
+        if (typeof detail === 'string' && detail) {
+            return detail;
+        }
+        if (Array.isArray(detail) && detail.length) {
+            return detail
+                .map((item) => {
+                    const field = item && Array.isArray(item.loc) ? item.loc[item.loc.length - 1] : null;
+                    const message = item && item.msg ? item.msg : 'is invalid';
+                    return field ? `${field}: ${message}` : message;
+                })
+                .join('; ');
+        }
+        return fallback;
+    }
+
     async checkApiStatusWithRetry() {
         for (let i = 0; i < this.maxRetries; i++) {
             const success = await this.checkApiStatus();
@@ -576,7 +593,7 @@ class ApiClient {
         });
         if (!response.ok) {
             const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.detail || 'Could not save Spotify settings');
+            throw new Error(this.formatErrorDetail(errorData.detail, 'Could not save Spotify settings'));
         }
         return response.json();
     }
