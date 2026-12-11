@@ -122,12 +122,14 @@ def test_resolve_youtube_track_title_uses_spotify_album_and_duration(
     monkeypatch.setattr(
         spotify_api_module.Config, "SPOTIFY_CLIENT_SECRET", "client-secret"
     )
+    search_queries = []
 
     class FakeSpotify:
         def __init__(self, client_credentials_manager):
             self.client_credentials_manager = client_credentials_manager
 
         def search(self, q, type, limit):
+            search_queries.append(q)
             assert type == "track"
             assert limit == 10
             return {
@@ -152,7 +154,8 @@ def test_resolve_youtube_track_title_uses_spotify_album_and_duration(
 
     title = SpotifyAPI.resolve_youtube_track_title(
         {
-            "title": "帝国のテーマ",
+            "title": "Django",
+            "fulltitle": "Django",
             "track": "帝国のテーマ",
             "artist": "Hitoshi Sakimoto, Hitoshi Sakimoto",
             "album": "FINAL FANTASY XII Original Soundtrack",
@@ -161,3 +164,4 @@ def test_resolve_youtube_track_title_uses_spotify_album_and_duration(
     )
 
     assert title == "The Archadian Empire"
+    assert search_queries[0].startswith('track:"帝国のテーマ"')

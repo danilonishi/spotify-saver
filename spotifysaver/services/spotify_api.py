@@ -83,7 +83,7 @@ class SpotifyAPI:
                     result.append(name)
             return result
 
-        title = str(info.get("fulltitle") or info.get("title") or info.get("track") or "").strip()
+        title = str(info.get("track") or info.get("fulltitle") or info.get("title") or "").strip()
         artists = names(info.get("artists") or info.get("artist") or info.get("channel"))
         album_data = info.get("album")
         if isinstance(album_data, dict):
