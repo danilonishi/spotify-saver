@@ -29,8 +29,7 @@ class ApiClient {
             const response = await fetch(this.apiUrlHealth, {
                 signal: controller.signal,
                 method: 'GET',
-                mode: 'cors',
-                credentials: 'omit',
+                credentials: 'same-origin',
                 cache: 'no-cache'
             });
             
@@ -483,11 +482,6 @@ class ApiClient {
     }
 
     async getAuthenticationStatus() {
-        const hit_once = fetch(`${this.baseUrl}/auth`, {
-            method: 'GET',
-            headers: { 'Accept': 'application/json' },
-            cache: 'no-cache'
-        });
         const response = await fetch(`${this.apiUrl}/auth/status`, {
             method: 'GET',
             headers: { 'Accept': 'application/json' },
