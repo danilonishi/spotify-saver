@@ -553,9 +553,8 @@ host and container paths can differ.
 │   │       ├── 01 - Song.lrc
 │   │       ├── album.nfo
 │   │       └── cover.jpg
-│   └── YouTube/
-│       └── Collection Name/
-│           └── 01 - Video Title.mp3
+│   └── Collection Name/
+│       └── 01 - Video Title.mp3
 ├── Videos/
 │   └── Channel Name/
 │       └── Video Title.mp4

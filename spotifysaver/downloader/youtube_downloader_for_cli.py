@@ -98,7 +98,6 @@ class YouTubeDownloaderForCLI(YouTubeDownloader):
 
         output_template = (
             self.base_dir
-            / "YouTube"
             / "%(playlist_title)s"
             / "%(playlist_index)02d - %(title)s"
         )
@@ -122,7 +121,7 @@ class YouTubeDownloaderForCLI(YouTubeDownloader):
                     "failed_tracks": 0,
                     "failed_track_names": [],
                     "total_tracks": 0,
-                    "output_directory": str(self.base_dir / "YouTube"),
+                    "output_directory": str(self.base_dir),
                     "dry_run": False,
                 }
             collection = ydl.extract_info(url, download=False)
@@ -130,7 +129,7 @@ class YouTubeDownloaderForCLI(YouTubeDownloader):
                 raise ValueError("No tracks were found in the YouTube collection")
 
             collection_name = collection.get("title") or collection.get("id") or "YouTube Collection"
-            output_dir = self.base_dir / "YouTube" / self._sanitize_filename(collection_name)
+            output_dir = self.base_dir / self._sanitize_filename(collection_name)
             ydl.params["outtmpl"]["default"] = str(
                 output_dir / "%(playlist_index)02d - %(title)s.%(ext)s"
             )

@@ -235,7 +235,7 @@ def test_youtube_collection_download_embeds_metadata_and_reports_failures(
     downloader = object.__new__(YouTubeDownloaderForCLI)
     downloader.base_dir = tmp_path
     downloader.logger = logging.getLogger(__name__)
-    existing_dir = tmp_path / "YouTube" / "Album_ Sample"
+    existing_dir = tmp_path / "Album_ Sample"
     existing_dir.mkdir(parents=True)
     (existing_dir / "01 - First Track.m4a").touch()
     titles = []
@@ -504,7 +504,7 @@ def test_api_routes_youtube_collection_without_spotify_client():
                 "failed_tracks": 0,
                 "failed_track_names": [],
                 "total_tracks": 1,
-                "output_directory": "Music/YouTube/Sample Album",
+                "output_directory": "Music/Sample Album",
                 "dry_run": False,
             }
 
@@ -723,7 +723,7 @@ def test_api_routes_direct_youtube_track_without_spotify_client():
                 "failed_tracks": 0,
                 "failed_track_names": [],
                 "total_tracks": 1,
-                "output_directory": "Music/YouTube/Artist",
+                "output_directory": "Music/Artist",
             }
 
     service = object.__new__(DownloadService)
@@ -1252,7 +1252,7 @@ def test_cli_routes_youtube_collection_without_spotify_client(monkeypatch, tmp_p
             "failed_tracks": 0,
             "failed_track_names": [],
             "total_tracks": 2,
-            "output_directory": str(tmp_path / "YouTube" / "Sample Album"),
+            "output_directory": str(tmp_path / "Sample Album"),
             "dry_run": False,
         }
 
