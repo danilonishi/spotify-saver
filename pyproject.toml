@@ -67,7 +67,10 @@ exclude = [
 python = "^3.10"
 mutagen = "^1.47.0"
 spotipy = "^2.25.1"
-yt-dlp = {version = "^2026.8.19", extras = ["default"]}
+yt-dlp = [
+    {version = ">=2026.8.19,<=2026.10.21", extras = ["default"], python = ">=3.10,<3.11"},
+    {version = "^2026.12.12", extras = ["default"], python = ">=3.11"},
+]
 ytmusicapi = "^1.10.3"
 requests = "^2.32.5"
 click = "^8.1.8"

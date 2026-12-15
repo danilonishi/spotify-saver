@@ -5,7 +5,7 @@
 [![GitHub Container Registry](https://img.shields.io/badge/ghcr.io-Auto--Build-green?logo=github)](https://github.com/danilonishi/spotify-saver/pkgs/container/spotify-saver)<br/>
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python&logoColor=white)](https://www.python.org/)
 [![FFmpeg](https://img.shields.io/badge/FFmpeg-Required-orange?logo=ffmpeg&logoColor=white)](https://ffmpeg.org/)
-[![yt-dlp](https://img.shields.io/badge/yt--dlp-2026.8.19%2B-red)](https://github.com/yt-dlp/yt-dlp)
+[![yt-dlp](https://img.shields.io/badge/yt--dlp-2026.12.12%2B%20(Python%203.11%2B)-red)](https://github.com/yt-dlp/yt-dlp)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](https://opensource.org/licenses/MIT)
 [![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
 
@@ -449,6 +449,10 @@ install Deno 2.3 or newer and make sure `deno` is available on `PATH` before
 starting SpotifySaver. Without these components, yt-dlp may report that a video
 is unavailable or that no requested formats are available, even when it plays
 in a browser.
+
+Python 3.10 uses an older yt-dlp release and may fail on newer YouTube players.
+Use Python 3.11 or newer for current YouTube extraction fixes. Existing Docker
+installations need a rebuilt or updated image to receive dependency updates.
 
 ## 💻 Using the CLI
 
